@@ -1,0 +1,120 @@
+#include <bits/stdc++.h>
+using namespace std;
+
+int N, M;
+vector<vector<char>> grid;
+string word;
+int L;
+
+vector<pair<int,int>> dirs = {{1,0},{-1,0},{0,1},{0,-1}};
+vector<vector<bool>> used;
+vector<vector<pair<int,int>>> allPaths;
+
+void dfs(int x, int y, int idx, vector<pair<int,int>>& path) {
+    if (grid[x][y] != word[idx]) return;
+    if (idx == L - 1) {
+        allPaths.push_back(path);
+        return;
+    }
+
+    used[x][y] = true;
+
+    for (auto &d : dirs) {
+        int nx = x + d.first;
+        int ny = y + d.second;
+        if (nx >= 0 && nx < N && ny >= 0 && ny < M && !used[nx][ny]) {
+            path.push_back({nx, ny});
+            dfs(nx, ny, idx + 1, path);
+            path.pop_back();
+        }
+    }
+
+    used[x][y] = false;
+}
+
+bool inside(int x, int y, int x1, int y1, int x2, int y2) {
+    return (x >= x1 && x <= x2 && y >= y1 && y <= y2);
+}
+
+int main() {
+    ios::sync_with_stdio(false);
+    cin.tie(NULL);
+
+    cin >> N >> M;
+    grid.assign(N, vector<char>(M));
+
+    for (int i = 0; i < N; i++)
+        for (int j = 0; j < M; j++)
+            cin >> grid[i][j];
+
+    int I;
+    cin >> I;
+
+    struct Clue {
+        int T;
+        int x1, y1, x2, y2;
+    };
+    vector<Clue> clues(I);
+
+    for (int i = 0; i < I; i++) {
+        cin >> clues[i].T;
+        cin >> clues[i].x1 >> clues[i].y1 >> clues[i].x2 >> clues[i].y2;
+        clues[i].x1--; clues[i].y1--;
+        clues[i].x2--; clues[i].y2--;
+    }
+
+    cin >> word;
+    L = word.size();
+
+    used.assign(N, vector<bool>(M, false));
+
+    for (int i = 0; i < N; i++) {
+        for (int j = 0; j < M; j++) {
+            if (grid[i][j] == word[0]) {
+                vector<pair<int,int>> path;
+                path.push_back({i,j});
+                dfs(i, j, 0, path);
+            }
+        }
+    }
+
+    if (allPaths.empty()) {
+        cout << "Impossible\n";
+        return 0;
+    }
+
+    int faulty = 0;
+
+    for (auto &cl : clues) {
+        int T = cl.T;
+        if (T < 1 || T > L) {
+            // A clue time (T) outside the path length (L) is considered faulty
+            // by the logic below, assuming the original intent was to check paths
+            // that actually exist. However, the logic in the original code
+            // counts this as faulty, so we keep it.
+            faulty++;
+            continue;
+        }
+
+        bool alwaysInside = true;
+
+        for (auto &path : allPaths) {
+            // Check if the T-th step (T-1 index) of THIS path is within the clue box
+            auto [px, py] = path[T - 1];
+            if (!inside(px, py, cl.x1, cl.y1, cl.x2, cl.y2)) {
+                alwaysInside = false;
+                break; // If even one valid path violates the clue, the clue is not 'always inside'
+            }
+        }
+
+        // The clue is considered faulty (must not be true) if it is 'alwaysInside'
+        // for ALL valid paths.
+        if (alwaysInside)
+            faulty++;
+    }
+
+    if (faulty == 0) cout << "All clues are correct\n";
+    else cout << faulty << "\n";
+
+    return 0;
+}
